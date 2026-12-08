@@ -154,6 +154,26 @@ if [ "${HERDR_ENV:-}" = "1" ]; then
       for a in "$@"; do
         case "$a" in --version|-v|--help|-h) gate=0 ;; esac
       done
+      # Suspended session (oc-suspend): show its banner instead of starting it,
+      # so a herdr restore brings suspended panes back as banners, not as a
+      # storm of TUIs. Enter in the banner deletes the record and runs this
+      # shim again. OPENCODE_NO_SUSPEND=1 skips the check.
+      susp="$HOME/.local/bin/oc-suspended"
+      if [ "$gate" = "1" ] && [ -x "$susp" ] && [ "${OPENCODE_NO_SUSPEND:-}" != "1" ]; then
+        sid=""
+        want=""
+        for a in "$@"; do
+          if [ -n "$want" ]; then sid="$a"; want=""; continue; fi
+          case "$a" in
+            -s|--session) want=1 ;;
+            --session=*) sid="${a#--session=}" ;;
+          esac
+        done
+        case "$sid" in
+          ses_*[!A-Za-z0-9_]*) ;;
+          ses_*) [ -f "${XDG_STATE_HOME:-$HOME/.local/state}/oc-suspend/$sid" ] && exec "$susp" "$sid" ;;
+        esac
+      fi
       if [ "$gate" = "1" ] && [ -x "$settle" ] && [ "${OPENCODE_NO_SETTLE:-}" != "1" ]; then
         trap : INT
         "$settle" acquire --class tui --only-if-storm --name "herdr-pane-${HERDR_PANE_ID:-?}" || true
